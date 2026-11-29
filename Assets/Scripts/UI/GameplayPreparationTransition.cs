@@ -28,6 +28,8 @@ namespace GamelanRhythm
         [SerializeField, Min(0f)] float introRevealDuration = 4.1f;
         [SerializeField, Min(0f)] float instrumentPostPopDelay = 2f;
         [SerializeField, Min(0.01f)] float instrumentRevealPopDuration = 0.38f;
+        [SerializeField, Min(0.01f)] float appreciationJuiceDuration = 0.42f;
+        [SerializeField, Min(0.01f)] float badgeJuiceDuration = 0.42f;
         [SerializeField, Min(0.01f)] float countdownPopDuration = 0.32f;
         [SerializeField, Min(0f)] float countdownHoldDuration = 0.2f;
         [SerializeField, Min(1f)] float countdownPopScale = 1.2f;
@@ -52,6 +54,33 @@ namespace GamelanRhythm
         readonly List<Transform> instrumentLabels = new List<Transform>();
         readonly List<Transform> instrumentStars = new List<Transform>();
         readonly Dictionary<Transform, Vector3> instrumentRevealScales = new Dictionary<Transform, Vector3>();
+        RectTransform appreciationBackground;
+        RectTransform appreciationSeparator;
+        RectTransform mascotP1;
+        RectTransform mascotP2;
+        RectTransform sangarP1;
+        RectTransform sangarP2;
+        RectTransform appreciateP1;
+        RectTransform appreciateP2;
+        RectTransform nextButton;
+        RectTransform backButton;
+        readonly Dictionary<RectTransform, Vector2> appreciationPositions = new Dictionary<RectTransform, Vector2>();
+        readonly Dictionary<RectTransform, Vector3> appreciationScales = new Dictionary<RectTransform, Vector3>();
+        readonly Dictionary<RectTransform, Vector2> appreciationPivots = new Dictionary<RectTransform, Vector2>();
+        RectTransform badgeBackground;
+        RectTransform badgeSeparator;
+        RectTransform badgeP1Group;
+        RectTransform badgeP2Group;
+        RectTransform badgeSunburstP1;
+        RectTransform badgeSunburstP2;
+        RectTransform badgeImageP1;
+        RectTransform badgeImageP2;
+        RectTransform badgeLabelP1;
+        RectTransform badgeLabelP2;
+        RectTransform badgeNextButton;
+        RectTransform badgeBackButton;
+        readonly Dictionary<RectTransform, Vector2> badgePositions = new Dictionary<RectTransform, Vector2>();
+        readonly Dictionary<RectTransform, Vector3> badgeScales = new Dictionary<RectTransform, Vector3>();
 
         void Awake()
         {
@@ -106,6 +135,8 @@ namespace GamelanRhythm
             currentStage = preparationCanvas;
             CacheCountdownElements();
             CacheInstrumentRevealElements();
+            CacheAppreciationElements();
+            CacheBadgeElements();
             var introBack = FindNamed(introRevealCanvas, "back-to-home");
             if (introBack != null) introBack.gameObject.SetActive(false);
             BindButtons();
@@ -294,6 +325,10 @@ namespace GamelanRhythm
                 PrepareIntroRevealForSlideIn();
             else if (destination == instrumentRevealCanvas)
                 PrepareInstrumentRevealForSlideIn();
+            else if (destination == appreciationCanvas)
+                PrepareAppreciationForSlideIn();
+            else if (destination == badgeCanvas)
+                PrepareBadgeForSlideIn();
 
             destination.gameObject.SetActive(true);
             destination.anchoredPosition = destinationHome + Vector2.right * slideDistance;
@@ -327,6 +362,10 @@ namespace GamelanRhythm
             }
             else if (destination == instrumentRevealCanvas)
                 StartCoroutine(PlayInstrumentRevealSequence());
+            else if (destination == appreciationCanvas)
+                StartCoroutine(PlayAppreciationSequence());
+            else if (destination == badgeCanvas)
+                StartCoroutine(PlayBadgeSequence());
             else if (destination == countdownCanvas)
                 StartCoroutine(PlayCountdownSequence());
             else if (destination == gameplayCanvas)
@@ -448,6 +487,382 @@ namespace GamelanRhythm
             foreach (var element in elements)
                 if (element != null && instrumentRevealScales.TryGetValue(element, out var scale))
                     element.localScale = scale;
+        }
+
+        void CacheAppreciationElements()
+        {
+            if (appreciationCanvas == null) return;
+            var ui = appreciationCanvas.Find("Safe Area/Appreciation UI");
+            if (ui == null) ui = appreciationCanvas;
+
+            appreciationBackground = FindRect(ui, "background");
+            appreciationSeparator = FindRect(ui, "separator");
+            mascotP1 = FindRect(ui, "Mascot-p1");
+            mascotP2 = FindRect(ui, "Mascot-p2");
+            sangarP1 = FindRect(ui, "sangar-p1");
+            sangarP2 = FindRect(ui, "sangar-p2");
+            appreciateP1 = FindRect(ui, "appreciate-p1");
+            appreciateP2 = FindRect(ui, "appreciate-p2");
+            nextButton = FindRect(ui, "next-button");
+            backButton = FindRect(ui, "back-button");
+
+            CacheAppreciationRect(appreciationBackground);
+            CacheAppreciationRect(appreciationSeparator);
+            CacheAppreciationRect(mascotP1);
+            CacheAppreciationRect(mascotP2);
+            CacheAppreciationRect(sangarP1);
+            CacheAppreciationRect(sangarP2);
+            CacheAppreciationRect(appreciateP1);
+            CacheAppreciationRect(appreciateP2);
+            CacheAppreciationRect(nextButton);
+            CacheAppreciationRect(backButton);
+        }
+
+        static RectTransform FindRect(Transform root, string objectName)
+        {
+            var found = FindNamed(root, objectName);
+            return found as RectTransform;
+        }
+
+        void CacheAppreciationRect(RectTransform rect)
+        {
+            if (rect == null || appreciationPositions.ContainsKey(rect)) return;
+            appreciationPositions.Add(rect, rect.anchoredPosition);
+            appreciationScales.Add(rect, rect.localScale);
+            appreciationPivots.Add(rect, rect.pivot);
+        }
+
+        void PrepareAppreciationForSlideIn()
+        {
+            SetActive(appreciationBackground, true);
+            SetActive(appreciationSeparator, false);
+            SetActive(mascotP1, false);
+            SetActive(mascotP2, false);
+            SetActive(sangarP1, false);
+            SetActive(sangarP2, false);
+            SetActive(appreciateP1, false);
+            SetActive(appreciateP2, false);
+            SetAppreciationScale(appreciationBackground, 0.04f);
+            SetAppreciationScale(appreciationSeparator, 1f);
+            SetAppreciationScale(mascotP1, 1f);
+            SetAppreciationScale(mascotP2, 1f);
+            SetAppreciationScale(sangarP1, 1f);
+            SetAppreciationScale(sangarP2, 1f);
+            SetAppreciationScale(appreciateP1, 0.62f);
+            SetAppreciationScale(appreciateP2, 0.62f);
+            SetAppreciationScale(nextButton, 0.62f);
+            SetAppreciationScale(backButton, 0.62f);
+
+            SetAppreciationPosition(appreciationSeparator,
+                GetAppreciationPosition(appreciationSeparator) - Vector2.right * ParentWidth(appreciationSeparator));
+            SetAppreciationPosition(mascotP1,
+                GetAppreciationPosition(mascotP1) - Vector2.up * ParentHeight(mascotP1));
+            SetAppreciationPosition(mascotP2,
+                GetAppreciationPosition(mascotP2) + Vector2.up * ParentHeight(mascotP2));
+            PrepareSangarFromLowerLeft(sangarP1);
+            PrepareSangarFromLowerLeft(sangarP2);
+            SetAppreciationPosition(appreciateP1,
+                GetAppreciationPosition(appreciateP1) - Vector2.right * ParentWidth(appreciateP1));
+            SetAppreciationPosition(appreciateP2,
+                GetAppreciationPosition(appreciateP2) - Vector2.right * ParentWidth(appreciateP2));
+
+            SetActive(nextButton, false);
+            SetActive(backButton, false);
+        }
+
+        void PrepareSangarFromLowerLeft(RectTransform rect)
+        {
+            if (rect == null || !appreciationPositions.ContainsKey(rect)) return;
+            Vector2 originalPivot = appreciationPivots[rect];
+            Vector2 pivotLeft = new Vector2(0f, originalPivot.y);
+            Vector2 adjustedPosition = appreciationPositions[rect] +
+                Vector2.right * ((originalPivot.x - pivotLeft.x) * rect.rect.width);
+            rect.pivot = pivotLeft;
+            rect.anchoredPosition = adjustedPosition - new Vector2(ParentWidth(rect) * 0.14f,
+                ParentHeight(rect) * 0.14f);
+            var scale = appreciationScales[rect];
+            rect.localScale = new Vector3(scale.x * 0.015f, scale.y, scale.z);
+        }
+
+        void SetAppreciationScale(RectTransform rect, float multiplier)
+        {
+            if (rect != null && appreciationScales.TryGetValue(rect, out var scale))
+                rect.localScale = scale * multiplier;
+        }
+
+        void SetAppreciationPosition(RectTransform rect, Vector2 position)
+        {
+            if (rect != null) rect.anchoredPosition = position;
+        }
+
+        Vector2 GetAppreciationPosition(RectTransform rect)
+        {
+            return rect != null && appreciationPositions.TryGetValue(rect, out var position)
+                ? position : Vector2.zero;
+        }
+
+        static float ParentWidth(RectTransform rect)
+        {
+            var parent = rect != null ? rect.parent as RectTransform : null;
+            return parent != null ? parent.rect.width : Screen.width;
+        }
+
+        static float ParentHeight(RectTransform rect)
+        {
+            var parent = rect != null ? rect.parent as RectTransform : null;
+            return parent != null ? parent.rect.height : Screen.height;
+        }
+
+        IEnumerator PlayAppreciationSequence()
+        {
+            yield return StartCoroutine(AnimateAppreciationRect(appreciationBackground,
+                GetAppreciationPosition(appreciationBackground), GetAppreciationScale(appreciationBackground),
+                appreciationJuiceDuration, false, null, null,
+                GetAppreciationScale(appreciationBackground) * 1.06f));
+
+            SetActive(appreciationSeparator, true);
+            yield return StartCoroutine(AnimateAppreciationRect(appreciationSeparator,
+                GetAppreciationPosition(appreciationSeparator), GetAppreciationScale(appreciationSeparator),
+                appreciationJuiceDuration, true));
+
+            SetActive(mascotP1, true);
+            SetActive(mascotP2, true);
+            yield return StartCoroutine(AnimateAppreciationPair(mascotP1,
+                GetAppreciationPosition(mascotP1), GetAppreciationScale(mascotP1),
+                mascotP2, GetAppreciationPosition(mascotP2), GetAppreciationScale(mascotP2), true));
+
+            SetActive(sangarP1, true);
+            SetActive(sangarP2, true);
+            yield return StartCoroutine(AnimateSangarPair());
+
+            SetActive(appreciateP1, true);
+            SetActive(appreciateP2, true);
+            yield return StartCoroutine(AnimateAppreciationPair(appreciateP1,
+                GetAppreciationPosition(appreciateP1), GetAppreciationScale(appreciateP1),
+                appreciateP2, GetAppreciationPosition(appreciateP2), GetAppreciationScale(appreciateP2)));
+
+            SetActive(nextButton, true);
+            SetActive(backButton, true);
+            yield return StartCoroutine(AnimateAppreciationPair(nextButton,
+                GetAppreciationPosition(nextButton), GetAppreciationScale(nextButton),
+                backButton, GetAppreciationPosition(backButton), GetAppreciationScale(backButton)));
+        }
+
+        Vector3 GetAppreciationScale(RectTransform rect)
+        {
+            return rect != null && appreciationScales.TryGetValue(rect, out var scale) ? scale : Vector3.one;
+        }
+
+        IEnumerator AnimateAppreciationPair(RectTransform first, Vector2 firstTarget, Vector3 firstScale,
+            RectTransform second, Vector2 secondTarget, Vector3 secondScale, bool slideOnly = false)
+        {
+            if (first != null)
+                StartCoroutine(AnimateAppreciationRect(first, firstTarget, firstScale, appreciationJuiceDuration, slideOnly));
+            if (second != null)
+                StartCoroutine(AnimateAppreciationRect(second, secondTarget, secondScale, appreciationJuiceDuration, slideOnly));
+            yield return new WaitForSecondsRealtime(appreciationJuiceDuration + 0.03f);
+        }
+
+        IEnumerator AnimateSangarPair()
+        {
+            StartCoroutine(AnimateSangar(sangarP1));
+            StartCoroutine(AnimateSangar(sangarP2));
+            yield return new WaitForSecondsRealtime(appreciationJuiceDuration + 0.03f);
+            RestoreSangarPivot(sangarP1);
+            RestoreSangarPivot(sangarP2);
+        }
+
+        IEnumerator AnimateSangar(RectTransform rect)
+        {
+            if (rect == null || !appreciationPositions.ContainsKey(rect)) yield break;
+            Vector2 originalPivot = appreciationPivots[rect];
+            Vector2 targetPosition = appreciationPositions[rect] +
+                Vector2.right * ((originalPivot.x - rect.pivot.x) * rect.rect.width);
+            Vector2 startPosition = targetPosition - new Vector2(ParentWidth(rect) * 0.14f,
+                ParentHeight(rect) * 0.14f);
+            Vector3 targetScale = appreciationScales[rect];
+            Vector3 startScale = new Vector3(targetScale.x * 0.015f, targetScale.y, targetScale.z);
+            Vector3 overshootScale = new Vector3(targetScale.x * 1.12f, targetScale.y, targetScale.z);
+            yield return StartCoroutine(AnimateAppreciationRect(rect, targetPosition, targetScale,
+                appreciationJuiceDuration, false, startPosition, startScale, overshootScale));
+        }
+
+        void RestoreSangarPivot(RectTransform rect)
+        {
+            if (rect == null || !appreciationPositions.ContainsKey(rect)) return;
+            rect.localScale = appreciationScales[rect];
+            rect.pivot = appreciationPivots[rect];
+            rect.anchoredPosition = appreciationPositions[rect];
+        }
+
+        IEnumerator AnimateAppreciationRect(RectTransform rect, Vector2 targetPosition, Vector3 targetScale,
+            float duration, bool slideOnly = false, Vector2? customStartPosition = null,
+            Vector3? customStartScale = null, Vector3? customOvershootScale = null)
+        {
+            if (rect == null) yield break;
+            Vector2 startPosition = customStartPosition ?? rect.anchoredPosition;
+            Vector3 startScale = customStartScale ?? rect.localScale;
+            Vector3 overshootScale = customOvershootScale ?? targetScale * 1.12f;
+            float elapsed = 0f;
+            float half = Mathf.Max(0.001f, duration * 0.5f);
+            while (elapsed < duration)
+            {
+                elapsed += Time.unscaledDeltaTime;
+                float t = Mathf.Clamp01(elapsed / duration);
+                float positionT = 1f - Mathf.Pow(1f - t, 3f);
+                rect.anchoredPosition = Vector2.LerpUnclamped(startPosition, targetPosition, positionT);
+                if (!slideOnly)
+                {
+                    if (t < 0.5f)
+                        rect.localScale = Vector3.LerpUnclamped(startScale, overshootScale, Mathf.Clamp01(elapsed / half));
+                    else
+                        rect.localScale = Vector3.LerpUnclamped(overshootScale, targetScale, Mathf.Clamp01((elapsed - half) / half));
+                }
+                yield return null;
+            }
+            rect.anchoredPosition = targetPosition;
+            if (!slideOnly) rect.localScale = targetScale;
+        }
+
+        void CacheBadgeElements()
+        {
+            if (badgeCanvas == null) return;
+            var ui = badgeCanvas.Find("Safe Area/Badge UI");
+            if (ui == null) ui = badgeCanvas;
+
+            badgeBackground = FindRect(ui, "background");
+            badgeSeparator = FindRect(ui, "separator");
+            badgeP1Group = FindRect(ui, "Badges-p1");
+            badgeP2Group = FindRect(ui, "Badges-p2");
+            badgeSunburstP1 = FindDirectRect(badgeP1Group, "sunburst");
+            badgeSunburstP2 = FindDirectRect(badgeP2Group, "sunburst");
+            badgeImageP1 = FindDirectRect(badgeP1Group, "Badges-p1");
+            badgeImageP2 = FindDirectRect(badgeP2Group, "Badges-p2");
+            badgeLabelP1 = FindDirectRect(badgeP1Group, "Label-p1");
+            badgeLabelP2 = FindDirectRect(badgeP2Group, "Label-p2");
+            badgeNextButton = FindRect(ui, "next-button");
+            badgeBackButton = FindRect(ui, "back-button");
+
+            CacheBadgeRect(badgeBackground);
+            CacheBadgeRect(badgeSeparator);
+            CacheBadgeRect(badgeImageP1);
+            CacheBadgeRect(badgeImageP2);
+            CacheBadgeRect(badgeLabelP1);
+            CacheBadgeRect(badgeLabelP2);
+            CacheBadgeRect(badgeNextButton);
+            CacheBadgeRect(badgeBackButton);
+        }
+
+        static RectTransform FindDirectRect(Transform parent, string childName)
+        {
+            if (parent == null) return null;
+            var child = parent.Find(childName);
+            return child as RectTransform;
+        }
+
+        void CacheBadgeRect(RectTransform rect)
+        {
+            if (rect == null || badgePositions.ContainsKey(rect)) return;
+            badgePositions.Add(rect, rect.anchoredPosition);
+            badgeScales.Add(rect, rect.localScale);
+        }
+
+        Vector2 GetBadgePosition(RectTransform rect)
+        {
+            return rect != null && badgePositions.TryGetValue(rect, out var position) ? position : Vector2.zero;
+        }
+
+        Vector3 GetBadgeScale(RectTransform rect)
+        {
+            return rect != null && badgeScales.TryGetValue(rect, out var scale) ? scale : Vector3.one;
+        }
+
+        void PrepareBadgeForSlideIn()
+        {
+            SetActive(badgeBackground, true);
+            SetActive(badgeSeparator, false);
+            SetActive(badgeImageP1, false);
+            SetActive(badgeImageP2, false);
+            SetActive(badgeLabelP1, false);
+            SetActive(badgeLabelP2, false);
+            SetBadgeScale(badgeBackground, 0.04f);
+            SetBadgePosition(badgeSeparator,
+                GetBadgePosition(badgeSeparator) + Vector2.up * ParentHeight(badgeSeparator));
+            SetBadgeScale(badgeImageP1, 0.62f);
+            SetBadgeScale(badgeImageP2, 0.62f);
+            SetBadgePosition(badgeLabelP1,
+                GetBadgePosition(badgeLabelP1) + Vector2.up * ParentHeight(badgeLabelP1));
+            SetBadgePosition(badgeLabelP2,
+                GetBadgePosition(badgeLabelP2) + Vector2.up * ParentHeight(badgeLabelP2));
+            SetBadgeScale(badgeNextButton, 0.62f);
+            SetBadgeScale(badgeBackButton, 0.62f);
+
+            SetActive(badgeSunburstP1, false);
+            SetActive(badgeSunburstP2, false);
+            SetActive(badgeNextButton, false);
+            SetActive(badgeBackButton, false);
+        }
+
+        void SetBadgeScale(RectTransform rect, float multiplier)
+        {
+            if (rect != null) rect.localScale = GetBadgeScale(rect) * multiplier;
+        }
+
+        void SetBadgePosition(RectTransform rect, Vector2 position)
+        {
+            if (rect != null) rect.anchoredPosition = position;
+        }
+
+        IEnumerator PlayBadgeSequence()
+        {
+            if (badgeBackground != null)
+                yield return StartCoroutine(AnimateAppreciationRect(badgeBackground,
+                    GetBadgePosition(badgeBackground), GetBadgeScale(badgeBackground), badgeJuiceDuration,
+                    false, null, null, GetBadgeScale(badgeBackground) * 1.06f));
+
+            SetActive(badgeSeparator, true);
+            if (badgeSeparator != null)
+                yield return StartCoroutine(AnimateAppreciationRect(badgeSeparator,
+                    GetBadgePosition(badgeSeparator), GetBadgeScale(badgeSeparator), badgeJuiceDuration, true));
+
+            if (badgeSunburstP1 != null) badgeSunburstP1.gameObject.SetActive(true);
+            if (badgeSunburstP2 != null) badgeSunburstP2.gameObject.SetActive(true);
+
+            SetActive(badgeLabelP1, true);
+            SetActive(badgeLabelP2, true);
+            yield return StartCoroutine(AnimateBadgePair(badgeLabelP1, GetBadgePosition(badgeLabelP1),
+                GetBadgeScale(badgeLabelP1), badgeLabelP2, GetBadgePosition(badgeLabelP2),
+                GetBadgeScale(badgeLabelP2), true));
+
+            SetActive(badgeImageP2, true);
+            SetActive(badgeImageP1, true);
+            yield return StartCoroutine(AnimateBadgePair(badgeImageP2, GetBadgePosition(badgeImageP2),
+                GetBadgeScale(badgeImageP2), badgeImageP1, GetBadgePosition(badgeImageP1),
+                GetBadgeScale(badgeImageP1)));
+
+            SetActive(badgeNextButton, true);
+            SetActive(badgeBackButton, true);
+            yield return StartCoroutine(AnimateBadgePair(badgeNextButton, GetBadgePosition(badgeNextButton),
+                GetBadgeScale(badgeNextButton), badgeBackButton, GetBadgePosition(badgeBackButton),
+                GetBadgeScale(badgeBackButton)));
+        }
+
+        IEnumerator AnimateBadgePair(RectTransform first, Vector2 firstPosition, Vector3 firstScale,
+            RectTransform second, Vector2 secondPosition, Vector3 secondScale, bool slideOnly = false)
+        {
+            if (first != null)
+                StartCoroutine(AnimateAppreciationRect(first, firstPosition, firstScale,
+                    badgeJuiceDuration, slideOnly));
+            if (second != null)
+                StartCoroutine(AnimateAppreciationRect(second, secondPosition, secondScale,
+                    badgeJuiceDuration, slideOnly));
+            yield return new WaitForSecondsRealtime(badgeJuiceDuration + 0.03f);
+        }
+
+        static void SetActive(RectTransform rect, bool active)
+        {
+            if (rect != null && rect.gameObject.activeSelf != active)
+                rect.gameObject.SetActive(active);
         }
 
         IEnumerator PlayCountdownSequence()
