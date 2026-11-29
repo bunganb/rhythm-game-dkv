@@ -1455,6 +1455,9 @@ MonoBehaviour:
   perfectSfx: {fileID: 0}
   goodSfx: {fileID: 0}
   missVoice: {fileID: 0}
+  mainMenuMusic: {fileID: 8300000, guid: ba31b08549e309f4ea9f58b3e54ab3f9, type: 3}
+  uiButtonSfx: {fileID: 8300000, guid: cf850c9f4ea604749a0c3c74fb7d61e9, type: 3}
+  uiButtonVolume: 0.8
   sfxVolume: 0.7
   missVoiceCooldown: 1.25
   gameplayStageMode: 0

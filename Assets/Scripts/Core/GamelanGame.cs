@@ -22,6 +22,10 @@ namespace GamelanRhythm
         public AudioClip perfectSfx;
         public AudioClip goodSfx;
         public AudioClip missVoice;
+        [Header("Menu Audio")]
+        [SerializeField] AudioClip mainMenuMusic;
+        [SerializeField] AudioClip uiButtonSfx;
+        [SerializeField, Range(0f, 1f)] float uiButtonVolume = 1f;
         [Range(0, 1)] public float sfxVolume = 0.7f;
         [Header("Gameplay Mix")]
         [Range(0, 1)] public float musicVolume = 0.35f;
@@ -120,6 +124,13 @@ namespace GamelanRhythm
             if (usesAuthoredMenu && transform.Find("Level Select Canvas") != null &&
                 GetComponent<LevelSelectTransition>() == null)
                 gameObject.AddComponent<LevelSelectTransition>();
+            if (usesAuthoredMenu)
+            {
+                var levelTransition = GetComponent<LevelSelectTransition>();
+                if (levelTransition != null) levelTransition.ConfigureAudio(mainMenuMusic, uiButtonSfx, uiButtonVolume);
+                BackgroundAudio.ConfigureButtonSound(uiButtonSfx, uiButtonVolume);
+                BackgroundAudio.PlayMusic(mainMenuMusic);
+            }
             BindButtons();
             Show(Page.Menu);
         }
@@ -679,7 +690,12 @@ namespace GamelanRhythm
             PlayInstrumentNote(playerId, noteIndex);
             float songTime = (float)(AudioSettings.dspTime - dspStart) - selectedSong.chartAudioOffset + inputTimingOffset;
             var judgment = session.Press(playerId, noteIndex, songTime, out int eventIndex);
-            if (judgment == Judgment.None) { views[playerId - 1].WrongTap(); return; }
+            if (judgment == Judgment.None)
+            {
+                views[playerId - 1].WrongTap();
+                PlayMissVoice();
+                return;
+            }
             views[playerId - 1].Judge(judgment, session.players[playerId - 1]);
             if (eventIndex >= 0 && eventIndex < noteImages.Count)
             {
@@ -739,12 +755,12 @@ namespace GamelanRhythm
 
         void PlayInstrumentNote(int playerId, int noteIndex)
         {
-            AudioClip[] instrumentNotes = playerId == 1 ? pekingNoteSounds : saronNoteSounds;
+            AudioClip[] instrumentNotes = playerId == 1 ? saronNoteSounds : pekingNoteSounds;
             if (instrumentNotes == null || noteIndex < 1 || noteIndex > instrumentNotes.Length) return;
             var clip = instrumentNotes[noteIndex - 1];
             if (clip != null)
             {
-                var source = playerId == 1 ? pekingNotes : saronNotes;
+                var source = playerId == 1 ? saronNotes : pekingNotes;
                 source.PlayOneShot(clip);
             }
         }
@@ -760,6 +776,11 @@ namespace GamelanRhythm
         {
             int player = session.chart.notes[eventIndex].playerId - 1;
             views[player].Judge(Judgment.Miss, session.players[player]);
+            PlayMissVoice();
+        }
+
+        void PlayMissVoice()
+        {
             double now = AudioSettings.dspTime;
             if (missVoice != null && now - lastVoiceDsp >= missVoiceCooldown)
             {

@@ -32,8 +32,16 @@ namespace GamelanRhythm
         [SerializeField, Min(0.01f)] float badgeJuiceDuration = 0.42f;
         [SerializeField, Min(0.01f)] float countdownPopDuration = 0.32f;
         [SerializeField, Min(0f)] float countdownHoldDuration = 0.2f;
+        [SerializeField, Min(0f)] float countdownStartDelay = 2f;
         [SerializeField, Min(1f)] float countdownPopScale = 1.2f;
         [SerializeField] string mainMenuSceneName = "MainMenu";
+        [Header("Stage Music")]
+        [SerializeField] AudioClip introRevealMusic;
+        [SerializeField] AudioClip instrumentRevealMusic;
+        [SerializeField] AudioClip appreciationMusic;
+        [SerializeField] AudioClip badgeMusic;
+        [SerializeField] AudioClip uiButtonSfx;
+        [SerializeField, Range(0f, 1f)] float uiButtonVolume = 1f;
 
         CanvasGroup preparationGroup;
         RectTransform[] stages;
@@ -133,6 +141,8 @@ namespace GamelanRhythm
                 if (stage != null) slideDistance = Mathf.Max(slideDistance, stage.rect.width);
             if (slideDistance <= 0f) slideDistance = Screen.width;
             currentStage = preparationCanvas;
+            BackgroundAudio.ConfigureButtonSound(uiButtonSfx, uiButtonVolume);
+            BackgroundAudio.StopMusic();
             CacheCountdownElements();
             CacheInstrumentRevealElements();
             CacheAppreciationElements();
@@ -140,6 +150,7 @@ namespace GamelanRhythm
             var introBack = FindNamed(introRevealCanvas, "back-to-home");
             if (introBack != null) introBack.gameObject.SetActive(false);
             BindButtons();
+            NextButtonHeartbeat.AttachToAllNextButtons();
 
             if (enterFromLevelSelectOnNextLoad)
             {
@@ -225,7 +236,7 @@ namespace GamelanRhythm
 
             // Appreciation's home control may still be named back-button in the scene.
             BindHomeToMainMenu(appreciationCanvas);
-            BindForwardToLevelSelect(badgeCanvas, "next-button");
+            BindToMainMenu(badgeCanvas, "next-button");
             BindHomeToMainMenu(badgeCanvas);
         }
 
@@ -234,7 +245,10 @@ namespace GamelanRhythm
             if (source == null || destination == null) return;
             var found = FindNamed(source, buttonName);
             var button = found != null ? found.GetComponent<Button>() : null;
-            if (button != null) button.onClick.AddListener(() => ShowStage(destination));
+            if (button != null)
+            {
+                button.onClick.AddListener(() => ShowStage(destination));
+            }
         }
 
         void BindHomeButton(RectTransform source, string buttonName)
@@ -242,15 +256,21 @@ namespace GamelanRhythm
             if (source == null) return;
             var found = FindNamed(source, buttonName);
             var button = found != null ? found.GetComponent<Button>() : null;
-            if (button != null) button.onClick.AddListener(BackToLevelSelect);
+            if (button != null)
+            {
+                button.onClick.AddListener(BackToLevelSelect);
+            }
         }
 
-        void BindForwardToLevelSelect(RectTransform source, string buttonName)
+        void BindToMainMenu(RectTransform source, string buttonName)
         {
             if (source == null) return;
             var found = FindNamed(source, buttonName);
             var button = found != null ? found.GetComponent<Button>() : null;
-            if (button != null) button.onClick.AddListener(ReturnToLevelSelect);
+            if (button != null)
+            {
+                button.onClick.AddListener(ReturnToMainMenu);
+            }
         }
 
         void BindHomeToMainMenu(RectTransform source)
@@ -259,7 +279,10 @@ namespace GamelanRhythm
             Transform found = FindNamed(source, "button-home") ?? FindNamed(source, "home-button") ??
                               FindNamed(source, "home") ?? FindNamed(source, "back-button");
             var button = found != null ? found.GetComponent<Button>() : null;
-            if (button != null) button.onClick.AddListener(ReturnToMainMenu);
+            if (button != null)
+            {
+                button.onClick.AddListener(ReturnToMainMenu);
+            }
         }
 
         static Transform FindNamed(Transform root, string name)
@@ -354,6 +377,8 @@ namespace GamelanRhythm
             SetGroup(destinationGroup, true);
             currentStage = destination;
             isTransitioning = false;
+            BackgroundAudio.PlayMusic(GetMusicForStage(destination), destination != appreciationCanvas &&
+                destination != badgeCanvas);
 
             if (destination == introRevealCanvas)
             {
@@ -373,6 +398,15 @@ namespace GamelanRhythm
                 var rhythmGame = FindFirstObjectByType<GamelanGame>();
                 if (rhythmGame != null) rhythmGame.BeginGameplayStage();
             }
+        }
+
+        AudioClip GetMusicForStage(RectTransform stage)
+        {
+            if (stage == introRevealCanvas) return introRevealMusic;
+            if (stage == instrumentRevealCanvas) return instrumentRevealMusic;
+            if (stage == appreciationCanvas) return appreciationMusic;
+            if (stage == badgeCanvas) return badgeMusic;
+            return null;
         }
 
         IEnumerator ContinueAfterIntroReveal()
@@ -872,6 +906,7 @@ namespace GamelanRhythm
             yield return new WaitForSecondsRealtime(countdownPopDuration + countdownHoldDuration);
             HideElement(startTextP1);
             HideElement(startTextP2);
+            yield return new WaitForSecondsRealtime(countdownStartDelay);
 
             for (int number = 3; number >= 1; number--)
             {

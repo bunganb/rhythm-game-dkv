@@ -24,6 +24,9 @@ namespace GamelanRhythm
         [SerializeField, Min(0f)] float popStagger = 0.07f;
         [SerializeField, Min(0f)] float videoNextButtonDelay = 14f;
         [SerializeField] string gameplaySceneName = "Gameplay";
+        AudioClip mainMenuMusic;
+        AudioClip uiButtonSfx;
+        float uiButtonVolume = 1f;
 
         static readonly string[] PopOrder =
         {
@@ -108,6 +111,7 @@ namespace GamelanRhythm
             CachePopItems();
             SetLevelSelectHidden();
             BindButtons();
+            NextButtonHeartbeat.AttachToAllNextButtons();
 
             if (openLevelSelectOnNextMainMenuLoad)
             {
@@ -125,6 +129,14 @@ namespace GamelanRhythm
         public static void OpenLevelSelectAfterSceneLoad()
         {
             openLevelSelectOnNextMainMenuLoad = true;
+        }
+
+        public void ConfigureAudio(AudioClip menuMusic, AudioClip buttonSfx, float buttonVolume)
+        {
+            mainMenuMusic = menuMusic;
+            uiButtonSfx = buttonSfx;
+            uiButtonVolume = buttonVolume;
+            BackgroundAudio.ConfigureButtonSound(uiButtonSfx, uiButtonVolume);
         }
 
         void BindButtons()
@@ -248,6 +260,7 @@ namespace GamelanRhythm
         IEnumerator PlayIntroVideo()
         {
             isTransitioning = true;
+            BackgroundAudio.StopMusicImmediately();
             mainMenuCanvas.gameObject.SetActive(false);
             levelSelectCanvas.gameObject.SetActive(false);
             if (introVideoCanvas.localScale.sqrMagnitude < 0.0001f)
@@ -317,6 +330,7 @@ namespace GamelanRhythm
             if (introVideoPlayer != null) introVideoPlayer.Stop();
             introVideoCanvas.gameObject.SetActive(false);
             levelSelectCanvas.anchoredPosition = levelHomePosition;
+            BackgroundAudio.PlayMusic(mainMenuMusic);
             yield return PlayPopSequence();
             levelCanvasGroup.interactable = true;
             levelCanvasGroup.blocksRaycasts = true;
@@ -339,6 +353,7 @@ namespace GamelanRhythm
         IEnumerator SlideToGameplay()
         {
             isTransitioning = true;
+            BackgroundAudio.StopMusic();
             levelCanvasGroup.interactable = false;
             levelCanvasGroup.blocksRaycasts = false;
 

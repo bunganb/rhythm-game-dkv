@@ -7469,8 +7469,15 @@ MonoBehaviour:
   badgeJuiceDuration: 0.42
   countdownPopDuration: 0.32
   countdownHoldDuration: 0.2
+  countdownStartDelay: 2
   countdownPopScale: 1.2
   mainMenuSceneName: MainMenu
+  introRevealMusic: {fileID: 8300000, guid: 50dc478c75248e34f949f0fea84bc44d, type: 3}
+  instrumentRevealMusic: {fileID: 8300000, guid: dafb07934e0e14e469413cb936c1630d, type: 3}
+  appreciationMusic: {fileID: 8300000, guid: acec21c9f7ff84f4ab17f74a7fa96140, type: 3}
+  badgeMusic: {fileID: 8300000, guid: a5aebea39d527e94db1ce54aff3ffd9b, type: 3}
+  uiButtonSfx: {fileID: 8300000, guid: cf850c9f4ea604749a0c3c74fb7d61e9, type: 3}
+  uiButtonVolume: 0.8
 --- !u!114 &990000002
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -8748,7 +8755,7 @@ MonoBehaviour:
   countdownSeconds: 3
   perfectSfx: {fileID: 0}
   goodSfx: {fileID: 0}
-  missVoice: {fileID: 0}
+  missVoice: {fileID: 8300000, guid: efbc9adc1ee0cc14c8b9ce083f37e9e6, type: 3}
   sfxVolume: 0.7
   musicVolume: 0.35
   instrumentNoteVolume: 1
