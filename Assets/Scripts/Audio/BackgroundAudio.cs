@@ -133,10 +133,11 @@ namespace GamelanRhythm
             instance.music.volume = 1f;
         }
 
-        public static void PlayButton(AudioClip clip, float volume = 1f)
+        public static void PlayOneShot(AudioClip clip, float volume = 1f)
         {
             if (clip == null) return;
             var audio = GetOrCreate();
+            clip.LoadAudioData();
             audio.effects.PlayOneShot(clip, volume);
         }
 

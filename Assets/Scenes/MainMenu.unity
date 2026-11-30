@@ -1451,6 +1451,7 @@ MonoBehaviour:
   database: {fileID: 11400000, guid: d26ccbf8ee0c91f4392e851fedd3c2a2, type: 2}
   perfectWindow: 0.06
   goodWindow: 0.15
+  inputTimingOffset: 0
   countdownSeconds: 3
   perfectSfx: {fileID: 0}
   goodSfx: {fileID: 0}
@@ -1459,6 +1460,8 @@ MonoBehaviour:
   uiButtonSfx: {fileID: 8300000, guid: cf850c9f4ea604749a0c3c74fb7d61e9, type: 3}
   uiButtonVolume: 0.8
   sfxVolume: 0.7
+  musicVolume: 0.35
+  instrumentNoteVolume: 1
   missVoiceCooldown: 1.25
   gameplayStageMode: 0
   gameplayHudRoot: {fileID: 0}

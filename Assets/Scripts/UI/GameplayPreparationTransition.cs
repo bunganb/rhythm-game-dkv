@@ -40,6 +40,8 @@ namespace GamelanRhythm
         [SerializeField] AudioClip instrumentRevealMusic;
         [SerializeField] AudioClip appreciationMusic;
         [SerializeField] AudioClip badgeMusic;
+        [SerializeField] AudioClip countdownSfx;
+        [SerializeField, Range(0f, 1f)] float countdownSfxVolume = 1f;
         [SerializeField] AudioClip uiButtonSfx;
         [SerializeField, Range(0f, 1f)] float uiButtonVolume = 1f;
 
@@ -72,6 +74,7 @@ namespace GamelanRhythm
         RectTransform appreciateP2;
         RectTransform nextButton;
         RectTransform backButton;
+        RectTransform replayButton;
         readonly Dictionary<RectTransform, Vector2> appreciationPositions = new Dictionary<RectTransform, Vector2>();
         readonly Dictionary<RectTransform, Vector3> appreciationScales = new Dictionary<RectTransform, Vector3>();
         readonly Dictionary<RectTransform, Vector2> appreciationPivots = new Dictionary<RectTransform, Vector2>();
@@ -231,6 +234,7 @@ namespace GamelanRhythm
             BindForwardButton(tutorial1Canvas, "button-next", tutorial2Canvas);
             BindForwardButton(tutorial2Canvas, "button-next", countdownCanvas);
             BindForwardButton(appreciationCanvas, "next-button", badgeCanvas);
+            BindReplayButton(appreciationCanvas);
             BindHomeButton(instrumentRevealCanvas, "button-home");
             BindHomeButton(instrumentInfoCanvas, "button-home");
 
@@ -260,6 +264,22 @@ namespace GamelanRhythm
             {
                 button.onClick.AddListener(BackToLevelSelect);
             }
+        }
+
+        void BindReplayButton(RectTransform source)
+        {
+            if (source == null) return;
+            Transform found = FindNamed(source, "replay-button") ?? FindNamed(source, "replay");
+            var button = found != null ? found.GetComponent<Button>() : null;
+            if (button != null) button.onClick.AddListener(ReplaySelectedSong);
+        }
+
+        void ReplaySelectedSong()
+        {
+            if (!enabled || isTransitioning || countdownCanvas == null) return;
+            var rhythmGame = FindFirstObjectByType<GamelanGame>();
+            if (rhythmGame != null) rhythmGame.PreserveSelectedSongForReplay();
+            ShowStage(countdownCanvas);
         }
 
         void BindToMainMenu(RectTransform source, string buttonName)
@@ -358,12 +378,19 @@ namespace GamelanRhythm
             SetGroup(sourceGroup, false);
             SetGroup(destinationGroup, false);
 
+            // Start the authored juicing as soon as the destination canvas
+            // begins entering, so it does not wait for the slide to finish.
+            if (destination == appreciationCanvas)
+                StartCoroutine(PlayAppreciationSequence());
+            else if (destination == badgeCanvas)
+                StartCoroutine(PlayBadgeSequence());
+
             float elapsed = 0f;
             while (elapsed < slideDuration)
             {
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / slideDuration);
-                float eased = t * t * (3f - 2f * t);
+                float eased = EaseSlide(t);
                 source.anchoredPosition = Vector2.LerpUnclamped(sourceHome,
                     sourceHome - Vector2.right * slideDistance, eased);
                 destination.anchoredPosition = Vector2.LerpUnclamped(
@@ -387,10 +414,6 @@ namespace GamelanRhythm
             }
             else if (destination == instrumentRevealCanvas)
                 StartCoroutine(PlayInstrumentRevealSequence());
-            else if (destination == appreciationCanvas)
-                StartCoroutine(PlayAppreciationSequence());
-            else if (destination == badgeCanvas)
-                StartCoroutine(PlayBadgeSequence());
             else if (destination == countdownCanvas)
                 StartCoroutine(PlayCountdownSequence());
             else if (destination == gameplayCanvas)
@@ -407,6 +430,14 @@ namespace GamelanRhythm
             if (stage == appreciationCanvas) return appreciationMusic;
             if (stage == badgeCanvas) return badgeMusic;
             return null;
+        }
+
+        static float EaseSlide(float t)
+        {
+            // Ease out from the first frame so the transition does not feel
+            // like it pauses before moving, then settle gently at the end.
+            float remaining = 1f - t;
+            return 1f - remaining * remaining * remaining;
         }
 
         IEnumerator ContinueAfterIntroReveal()
@@ -539,6 +570,8 @@ namespace GamelanRhythm
             appreciateP2 = FindRect(ui, "appreciate-p2");
             nextButton = FindRect(ui, "next-button");
             backButton = FindRect(ui, "back-button");
+            replayButton = FindRect(ui, "replay-button");
+            if (replayButton == null) replayButton = FindRect(ui, "replay");
 
             CacheAppreciationRect(appreciationBackground);
             CacheAppreciationRect(appreciationSeparator);
@@ -550,6 +583,7 @@ namespace GamelanRhythm
             CacheAppreciationRect(appreciateP2);
             CacheAppreciationRect(nextButton);
             CacheAppreciationRect(backButton);
+            CacheAppreciationRect(replayButton);
         }
 
         static RectTransform FindRect(Transform root, string objectName)
@@ -586,6 +620,7 @@ namespace GamelanRhythm
             SetAppreciationScale(appreciateP2, 0.62f);
             SetAppreciationScale(nextButton, 0.62f);
             SetAppreciationScale(backButton, 0.62f);
+            SetAppreciationScale(replayButton, 0.62f);
 
             SetAppreciationPosition(appreciationSeparator,
                 GetAppreciationPosition(appreciationSeparator) - Vector2.right * ParentWidth(appreciationSeparator));
@@ -602,6 +637,7 @@ namespace GamelanRhythm
 
             SetActive(nextButton, false);
             SetActive(backButton, false);
+            SetActive(replayButton, false);
         }
 
         void PrepareSangarFromLowerLeft(RectTransform rect)
@@ -677,9 +713,11 @@ namespace GamelanRhythm
 
             SetActive(nextButton, true);
             SetActive(backButton, true);
-            yield return StartCoroutine(AnimateAppreciationPair(nextButton,
+            SetActive(replayButton, true);
+            yield return StartCoroutine(AnimateAppreciationButtons(nextButton,
                 GetAppreciationPosition(nextButton), GetAppreciationScale(nextButton),
-                backButton, GetAppreciationPosition(backButton), GetAppreciationScale(backButton)));
+                backButton, GetAppreciationPosition(backButton), GetAppreciationScale(backButton),
+                replayButton, GetAppreciationPosition(replayButton), GetAppreciationScale(replayButton)));
         }
 
         Vector3 GetAppreciationScale(RectTransform rect)
@@ -694,6 +732,19 @@ namespace GamelanRhythm
                 StartCoroutine(AnimateAppreciationRect(first, firstTarget, firstScale, appreciationJuiceDuration, slideOnly));
             if (second != null)
                 StartCoroutine(AnimateAppreciationRect(second, secondTarget, secondScale, appreciationJuiceDuration, slideOnly));
+            yield return new WaitForSecondsRealtime(appreciationJuiceDuration + 0.03f);
+        }
+
+        IEnumerator AnimateAppreciationButtons(RectTransform first, Vector2 firstTarget, Vector3 firstScale,
+            RectTransform second, Vector2 secondTarget, Vector3 secondScale,
+            RectTransform third, Vector2 thirdTarget, Vector3 thirdScale)
+        {
+            if (first != null)
+                StartCoroutine(AnimateAppreciationRect(first, firstTarget, firstScale, appreciationJuiceDuration));
+            if (second != null)
+                StartCoroutine(AnimateAppreciationRect(second, secondTarget, secondScale, appreciationJuiceDuration));
+            if (third != null)
+                StartCoroutine(AnimateAppreciationRect(third, thirdTarget, thirdScale, appreciationJuiceDuration));
             yield return new WaitForSecondsRealtime(appreciationJuiceDuration + 0.03f);
         }
 
@@ -901,24 +952,36 @@ namespace GamelanRhythm
 
         IEnumerator PlayCountdownSequence()
         {
-            if (startTextP1 != null) StartCoroutine(PopElement(startTextP1, startTextP1Scale));
-            if (startTextP2 != null) StartCoroutine(PopElement(startTextP2, startTextP2Scale));
-            yield return new WaitForSecondsRealtime(countdownPopDuration + countdownHoldDuration);
-            HideElement(startTextP1);
-            HideElement(startTextP2);
             yield return new WaitForSecondsRealtime(countdownStartDelay);
+            BackgroundAudio.PlayOneShot(countdownSfx, countdownSfxVolume);
 
-            for (int number = 3; number >= 1; number--)
+            for (int number = 1; number <= 3; number++)
             {
                 int index = number - 1;
-                yield return StartCoroutine(PopAndHold(countdownP1[index], countdownP1Scales[index]));
-                yield return StartCoroutine(PopAndHold(countdownP2[index], countdownP2Scales[index]));
+                yield return StartCoroutine(PopCountdownPair(
+                    countdownP1[index], countdownP1Scales[index],
+                    countdownP2[index], countdownP2Scales[index]));
             }
+
+            yield return StartCoroutine(PopCountdownPair(startTextP1, startTextP1Scale,
+                startTextP2, startTextP2Scale));
 
             if (currentStage == countdownCanvas && !isTransitioning && gameplayCanvas != null)
                 ShowStage(gameplayCanvas);
             else if (gameplayCanvas == null)
                 Debug.LogWarning("Countdown finished, but no Gameplay Canvas or Gameplay HUD Canvas exists yet.", this);
+        }
+
+        IEnumerator PopCountdownPair(Transform first, Vector3 firstScale, Transform second, Vector3 secondScale)
+        {
+            if (first != null) StartCoroutine(PopElement(first, firstScale));
+            if (second != null) StartCoroutine(PopElement(second, secondScale));
+            yield return new WaitForSecondsRealtime(countdownPopDuration + countdownHoldDuration);
+            HideElement(first);
+            HideElement(second);
+            const float beatDuration = 1f;
+            float remainingBeat = beatDuration - countdownPopDuration - countdownHoldDuration;
+            if (remainingBeat > 0f) yield return new WaitForSecondsRealtime(remainingBeat);
         }
 
         IEnumerator PopAndHold(Transform element, Vector3 originalScale)
@@ -974,7 +1037,7 @@ namespace GamelanRhythm
             {
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / slideDuration);
-                float eased = t * t * (3f - 2f * t);
+                float eased = EaseSlide(t);
                 preparationCanvas.anchoredPosition = Vector2.LerpUnclamped(
                     preparationHomePosition + Vector2.right * slideDistance,
                     preparationHomePosition, eased);
@@ -1003,7 +1066,7 @@ namespace GamelanRhythm
             {
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / slideDuration);
-                float eased = t * t * (3f - 2f * t);
+                float eased = EaseSlide(t);
                 currentStage.anchoredPosition = Vector2.LerpUnclamped(
                     home, home - Vector2.right * slideDistance, eased);
                 yield return null;

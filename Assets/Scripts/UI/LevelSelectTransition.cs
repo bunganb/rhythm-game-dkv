@@ -318,7 +318,7 @@ namespace GamelanRhythm
             {
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / slideDuration);
-                float eased = t * t * (3f - 2f * t);
+                float eased = EaseSlide(t);
                 introVideoCanvas.anchoredPosition = Vector2.LerpUnclamped(
                     videoHomePosition, videoHomePosition - Vector2.right * slideDistance, eased);
                 levelSelectCanvas.anchoredPosition = Vector2.LerpUnclamped(
@@ -418,7 +418,7 @@ namespace GamelanRhythm
             {
                 elapsed += Time.unscaledDeltaTime;
                 float t = Mathf.Clamp01(elapsed / slideDuration);
-                float eased = t * t * (3f - 2f * t);
+                float eased = EaseSlide(t);
                 mainMenuCanvas.anchoredPosition = Vector2.LerpUnclamped(menuFrom, menuTo, eased);
                 levelSelectCanvas.anchoredPosition = Vector2.LerpUnclamped(levelFrom, levelTo, eased);
                 yield return null;
@@ -426,6 +426,12 @@ namespace GamelanRhythm
 
             mainMenuCanvas.anchoredPosition = menuTo;
             levelSelectCanvas.anchoredPosition = levelTo;
+        }
+
+        static float EaseSlide(float t)
+        {
+            float remaining = 1f - t;
+            return 1f - remaining * remaining * remaining;
         }
 
         IEnumerator PlayPopSequence()

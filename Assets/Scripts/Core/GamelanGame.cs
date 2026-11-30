@@ -168,6 +168,12 @@ namespace GamelanRhythm
             if (!string.IsNullOrEmpty(songId)) pendingGameplaySongId = songId;
         }
 
+        public void PreserveSelectedSongForReplay()
+        {
+            if (selectedSong != null && !string.IsNullOrEmpty(selectedSong.songId))
+                pendingGameplaySongId = selectedSong.songId;
+        }
+
         void BindSceneUi()
         {
             var zones = playPage.transform;
