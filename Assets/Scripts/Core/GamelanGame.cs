@@ -9,6 +9,7 @@ using UnityEngine.UI;
 
 namespace GamelanRhythm
 {
+    [DefaultExecutionOrder(-1000)]
     public sealed class GamelanGame : MonoBehaviour
     {
         public SongDatabase database;
@@ -37,6 +38,20 @@ namespace GamelanRhythm
         [SerializeField] AudioClip[] pekingNoteSounds = new AudioClip[7];
         [SerializeField] AudioClip[] saronNoteSounds = new AudioClip[7];
         static string pendingGameplaySongId = "teye_sosbud_easy";
+        const float FixedAspect = 16f / 9f;
+        static int lastLayoutScreenWidth = -1;
+        static int lastLayoutScreenHeight = -1;
+        static Rect lastLayoutSafeArea;
+        static Canvas letterboxCanvas;
+        static readonly RectTransform[] letterboxBars = new RectTransform[4];
+        struct AuthoredAnchors
+        {
+            public Vector2 min;
+            public Vector2 max;
+            public AuthoredAnchors(Vector2 anchorMin, Vector2 anchorMax) { min = anchorMin; max = anchorMax; }
+        }
+        static readonly Dictionary<RectTransform, AuthoredAnchors> authoredCanvasAnchors =
+            new Dictionary<RectTransform, AuthoredAnchors>();
 
         enum Page { Menu, Songs, Setup, Playing, Results }
         Page page;
@@ -75,6 +90,7 @@ namespace GamelanRhythm
         {
             Application.targetFrameRate = 60;
             Screen.orientation = ScreenOrientation.LandscapeLeft;
+            ApplyFixedResolutionLayout(true);
             var authoredCanvas = transform.Find("Game Canvas");
             usesAuthoredMenu = authoredCanvas != null && FindNamed(authoredCanvas, "Play") != null &&
                                FindNamed(authoredCanvas, "Exit") != null;
@@ -117,6 +133,7 @@ namespace GamelanRhythm
             }
             else if (safeRoot == null) BuildUi();
             else BindSceneUi();
+            ApplyFixedResolutionLayout(true);
             BindParallaxUi();
             // This authored menu has its own level select canvas. Let that
             // screen flow own PLAY while keeping the existing gameplay flow
@@ -315,6 +332,7 @@ namespace GamelanRhythm
 
         void Update()
         {
+            ApplyFixedResolutionLayout(false);
             if (safeRoot != null && Screen.safeArea != lastSafeArea) ApplySafeArea();
             if (page != Page.Playing || session == null) return;
             double elapsed = AudioSettings.dspTime - dspStart;
@@ -430,10 +448,155 @@ namespace GamelanRhythm
         {
             if (safeRoot == null) return;
             lastSafeArea = Screen.safeArea;
-            if (Screen.width <= 0 || Screen.height <= 0) return;
-            safeRoot.anchorMin = new Vector2(lastSafeArea.xMin / Screen.width, lastSafeArea.yMin / Screen.height);
-            safeRoot.anchorMax = new Vector2(lastSafeArea.xMax / Screen.width, lastSafeArea.yMax / Screen.height);
-            safeRoot.offsetMin = safeRoot.offsetMax = Vector2.zero;
+            ApplyFixedResolutionLayout(true);
+        }
+
+        static void ApplyFixedResolutionLayout(bool force)
+        {
+            int width = Screen.width;
+            int height = Screen.height;
+            if (width <= 0 || height <= 0) return;
+            Rect safeArea = Screen.safeArea;
+            if (!force && width == lastLayoutScreenWidth && height == lastLayoutScreenHeight &&
+                safeArea == lastLayoutSafeArea) return;
+
+            lastLayoutScreenWidth = width;
+            lastLayoutScreenHeight = height;
+            lastLayoutSafeArea = safeArea;
+
+            float screenAspect = (float)width / height;
+            Rect viewport;
+            if (screenAspect > FixedAspect)
+            {
+                float viewportWidth = height * FixedAspect;
+                viewport = new Rect((width - viewportWidth) * 0.5f, 0f, viewportWidth, height);
+            }
+            else
+            {
+                float viewportHeight = width / FixedAspect;
+                viewport = new Rect(0f, (height - viewportHeight) * 0.5f, width, viewportHeight);
+            }
+
+            // Keep the authored 16:9 UI centered in the game viewport. Applying
+            // the device safe area here shifts the entire menu on tablets with
+            // asymmetric landscape insets, even though the editor layout is centered.
+            Vector2 anchorMin = new Vector2(viewport.xMin / width, viewport.yMin / height);
+            Vector2 anchorMax = new Vector2(viewport.xMax / width, viewport.yMax / height);
+
+            var canvases = FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+            foreach (var canvas in canvases)
+            {
+                if (canvas == null || canvas == letterboxCanvas || canvas.renderMode == RenderMode.WorldSpace) continue;
+                var scaler = canvas.GetComponent<CanvasScaler>();
+                if (scaler != null)
+                {
+                    scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+                    scaler.referenceResolution = new Vector2(1920f, 1080f);
+                    scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
+                }
+            }
+
+            Canvas.ForceUpdateCanvases();
+
+            foreach (var canvas in canvases)
+            {
+                if (canvas == null || canvas == letterboxCanvas || canvas.renderMode == RenderMode.WorldSpace) continue;
+                var canvasRect = canvas.transform as RectTransform;
+                if (canvasRect == null) continue;
+                float logicalWidth = canvasRect.rect.width;
+                float logicalHeight = canvasRect.rect.height;
+                if (logicalWidth <= 0f || logicalHeight <= 0f) continue;
+                float frameLeft = (logicalWidth - 1920f) * 0.5f;
+                float frameBottom = (logicalHeight - 1080f) * 0.5f;
+
+                for (int i = 0; i < canvasRect.childCount; i++)
+                {
+                    var rect = canvasRect.GetChild(i) as RectTransform;
+                    if (rect == null) continue;
+                    if (!authoredCanvasAnchors.TryGetValue(rect, out var authored))
+                    {
+                        authored = new AuthoredAnchors(rect.anchorMin, rect.anchorMax);
+                        authoredCanvasAnchors.Add(rect, authored);
+                    }
+
+                    if (rect.name == "Safe Area")
+                    {
+                        rect.anchorMin = anchorMin;
+                        rect.anchorMax = anchorMax;
+                        rect.offsetMin = Vector2.zero;
+                        rect.offsetMax = Vector2.zero;
+                    }
+                    else
+                    {
+                        rect.anchorMin = MapToFixedFrame(authored.min, logicalWidth, logicalHeight,
+                            frameLeft, frameBottom);
+                        rect.anchorMax = MapToFixedFrame(authored.max, logicalWidth, logicalHeight,
+                            frameLeft, frameBottom);
+                    }
+                }
+            }
+
+            var mainCamera = Camera.main;
+            if (mainCamera != null)
+            {
+                mainCamera.rect = new Rect(viewport.xMin / width, viewport.yMin / height,
+                    viewport.width / width, viewport.height / height);
+                mainCamera.clearFlags = CameraClearFlags.SolidColor;
+                mainCamera.backgroundColor = Color.black;
+            }
+
+            ApplyLetterboxBars(viewport, width, height);
+        }
+
+        static void ApplyLetterboxBars(Rect viewport, int screenWidth, int screenHeight)
+        {
+            if (letterboxCanvas == null)
+            {
+                var overlay = new GameObject("Fixed Aspect Letterbox", typeof(RectTransform), typeof(Canvas));
+                DontDestroyOnLoad(overlay);
+                letterboxCanvas = overlay.GetComponent<Canvas>();
+                letterboxCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+                letterboxCanvas.overrideSorting = true;
+                letterboxCanvas.pixelPerfect = true;
+                var sortingLayers = SortingLayer.layers;
+                if (sortingLayers != null && sortingLayers.Length > 0)
+                    letterboxCanvas.sortingLayerID = sortingLayers[sortingLayers.Length - 1].id;
+                letterboxCanvas.sortingOrder = short.MaxValue;
+
+                for (int i = 0; i < letterboxBars.Length; i++)
+                {
+                    var bar = new GameObject("Black Bar " + i, typeof(RectTransform), typeof(Image));
+                    bar.transform.SetParent(overlay.transform, false);
+                    var rect = bar.GetComponent<RectTransform>();
+                    rect.anchorMin = Vector2.zero;
+                    rect.anchorMax = Vector2.zero;
+                    rect.pivot = Vector2.zero;
+                    var image = bar.GetComponent<Image>();
+                    image.color = Color.black;
+                    image.raycastTarget = false;
+                    letterboxBars[i] = rect;
+                }
+            }
+
+            SetLetterboxBar(letterboxBars[0], 0f, 0f, viewport.xMin, screenHeight);
+            SetLetterboxBar(letterboxBars[1], viewport.xMax, 0f, screenWidth - viewport.xMax, screenHeight);
+            SetLetterboxBar(letterboxBars[2], viewport.xMin, 0f, viewport.width, viewport.yMin);
+            SetLetterboxBar(letterboxBars[3], viewport.xMin, viewport.yMax, viewport.width, screenHeight - viewport.yMax);
+        }
+
+        static void SetLetterboxBar(RectTransform bar, float x, float y, float width, float height)
+        {
+            if (bar == null) return;
+            bar.anchoredPosition = new Vector2(x, y);
+            bar.sizeDelta = new Vector2(Mathf.Max(0f, width), Mathf.Max(0f, height));
+            bar.gameObject.SetActive(width > 0.5f && height > 0.5f);
+        }
+
+        static Vector2 MapToFixedFrame(Vector2 anchor, float parentWidth, float parentHeight,
+            float frameLeft, float frameBottom)
+        {
+            return new Vector2((frameLeft + anchor.x * 1920f) / parentWidth,
+                (frameBottom + anchor.y * 1080f) / parentHeight);
         }
 
         GameObject BuildMenu()
